@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum SeminarStatus {
+  DRAFT
+  SCHEDULED
+  LIVE
+  COMPLETED
+}
+
+enum DoubtStatus {
+  PENDING
+  ANSWERED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(STUDENT)
+  uniqueId  String?  @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  activeSessions ActiveSession[]
+  seminars       Seminar[]        @relation("InstructorSeminars")
+  attendance     Attendance[]
+  doubts         Doubt[]
+  upvotes        Upvote[]
+
+  @@map("users")
+}
+
+model ActiveSession {
+  id           String   @id @default(uuid())
+  userId       String
+  sessionToken String   @unique
+  device       String
+  ip           String
+  loginTime    DateTime @default(now())
+  expiresAt    DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("active_sessions")
+}
+
+model Seminar {
+  id           String         @id @default(uuid())
+  title        String
+  courseName   String
+  youtubeUrl   String
+  date         DateTime
+  startTime    DateTime
+  endTime      DateTime
+  status       SeminarStatus  @default(DRAFT)
+  instructorId String
+
+  instructor  User         @relation("InstructorSeminars", fields: [instructorId], references: [id])
+  topics      Topic[]
+  attendance  Attendance[]
+  doubts      Doubt[]
+
+  createdAt DateTime @default(now())
+
+  @@map("seminars")
+}
+
+model Topic {
+  id           String  @id @default(uuid())
+  seminarId    String
+  title        String
+  displayOrder Int
+
+  seminar Seminar @relation(fields: [seminarId], references: [id], onDelete: Cascade)
+  doubts  Doubt[]
+
+  @@unique([seminarId, displayOrder])
+  @@map("topics")
+}
+
+model Attendance {
+  id        String   @id @default(uuid())
+  studentId String
+  seminarId String
+  joinedAt  DateTime @default(now())
+
+  student User    @relation(fields: [studentId], references: [id])
+  seminar Seminar @relation(fields: [seminarId], references: [id])
+
+  @@unique([studentId, seminarId])
+  @@map("attendance")
+}
+
+model Doubt {
+  id        String     @id @default(uuid())
+  seminarId String
+  topicId   String
+  studentId String
+  question  String
+  status    DoubtStatus @default(PENDING)
+  createdAt DateTime   @default(now())
+
+  seminar Seminar @relation(fields: [seminarId], references: [id])
+  topic   Topic   @relation(fields: [topicId], references: [id])
+  student User    @relation(fields: [studentId], references: [id])
+  upvotes Upvote[]
+
+  @@map("doubts")
+}
+
+model Upvote {
+  id        String @id @default(uuid())
+  studentId String
+  doubtId   String
+
+  student User   @relation(fields: [studentId], references: [id])
+  doubt   Doubt  @relation(fields: [doubtId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, doubtId])
+  @@map("upvotes")
+}

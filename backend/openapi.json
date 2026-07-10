@@ -1,0 +1,1300 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "EduCast AI API",
+    "description": "A seminar delivery platform where instructors conduct paid seminars using YouTube Live while students attend through a controlled portal.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "EduCast AI"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000",
+      "description": "Development server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Role": {
+        "type": "string",
+        "enum": ["ADMIN", "INSTRUCTOR", "STUDENT"]
+      },
+      "SeminarStatus": {
+        "type": "string",
+        "enum": ["DRAFT", "SCHEDULED", "LIVE", "COMPLETED"]
+      },
+      "DoubtStatus": {
+        "type": "string",
+        "enum": ["PENDING", "ANSWERED"]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/Role" },
+          "uniqueId": { "type": "string", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Seminar": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "courseName": { "type": "string" },
+          "youtubeUrl": { "type": "string", "format": "uri" },
+          "date": { "type": "string", "format": "date-time" },
+          "startTime": { "type": "string", "format": "date-time" },
+          "endTime": { "type": "string", "format": "date-time" },
+          "status": { "$ref": "#/components/schemas/SeminarStatus" },
+          "instructorId": { "type": "string", "format": "uuid" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "topics": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Topic" }
+          },
+          "instructor": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" }
+            }
+          },
+          "_count": {
+            "type": "object",
+            "properties": {
+              "attendance": { "type": "integer" },
+              "doubts": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "Topic": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "seminarId": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "displayOrder": { "type": "integer" }
+        }
+      },
+      "Attendance": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "studentId": { "type": "string", "format": "uuid" },
+          "seminarId": { "type": "string", "format": "uuid" },
+          "joinedAt": { "type": "string", "format": "date-time" },
+          "seminar": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "title": { "type": "string" },
+              "courseName": { "type": "string" },
+              "date": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "Doubt": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "seminarId": { "type": "string", "format": "uuid" },
+          "topicId": { "type": "string", "format": "uuid" },
+          "studentId": { "type": "string", "format": "uuid" },
+          "question": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/DoubtStatus" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "topic": { "$ref": "#/components/schemas/Topic" },
+          "student": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" }
+            }
+          },
+          "upvoteCount": { "type": "integer" }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "uniqueId": { "type": "string" },
+          "password": { "type": "string" }
+        },
+        "description": "For students: use uniqueId. For instructors/admin: use email."
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string" },
+          "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "CreateSeminarRequest": {
+        "type": "object",
+        "required": ["title", "courseName", "youtubeUrl", "date", "startTime", "endTime"],
+        "properties": {
+          "title": { "type": "string" },
+          "courseName": { "type": "string" },
+          "youtubeUrl": { "type": "string", "format": "uri", "description": "YouTube Live URL" },
+          "date": { "type": "string", "format": "date" },
+          "startTime": { "type": "string", "format": "date-time" },
+          "endTime": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UpdateSeminarRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "courseName": { "type": "string" },
+          "youtubeUrl": { "type": "string", "format": "uri" },
+          "date": { "type": "string", "format": "date" },
+          "startTime": { "type": "string", "format": "date-time" },
+          "endTime": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreateDoubtRequest": {
+        "type": "object",
+        "required": ["seminarId", "topicId", "question"],
+        "properties": {
+          "seminarId": { "type": "string", "format": "uuid" },
+          "topicId": { "type": "string", "format": "uuid" },
+          "question": { "type": "string", "minLength": 10, "maxLength": 500 }
+        }
+      },
+      "ToggleUpvoteRequest": {
+        "type": "object",
+        "required": ["doubtId"],
+        "properties": {
+          "doubtId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "RecordAttendanceRequest": {
+        "type": "object",
+        "required": ["seminarId"],
+        "properties": {
+          "seminarId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        }
+      },
+      "SuccessMessage": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Login to the platform",
+        "description": "Authenticate user and receive JWT token. For students, use uniqueId. For instructors/admin, use email.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "msg": { "type": "string" },
+                          "param": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or account active on another device",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Logout from the platform",
+        "description": "Destroy the current session. Requires authentication.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Logout successful",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SuccessMessage" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Get current user profile",
+        "description": "Returns the authenticated user's profile. Requires authentication.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "User profile",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seminars": {
+      "get": {
+        "tags": ["Seminars"],
+        "summary": "Get instructor's seminars",
+        "description": "Returns all seminars created by the authenticated instructor. Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of seminars",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Seminar" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Seminars"],
+        "summary": "Create a new seminar",
+        "description": "Create a new seminar with YouTube Live URL. Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateSeminarRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Seminar created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Seminar" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seminars/live": {
+      "get": {
+        "tags": ["Seminars"],
+        "summary": "Get current live seminar",
+        "description": "Returns the currently live seminar (status: LIVE). Public endpoint.",
+        "responses": {
+          "200": {
+            "description": "Live seminar details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Seminar" }
+              }
+            }
+          },
+          "204": {
+            "description": "No live seminar"
+          }
+        }
+      }
+    },
+    "/api/seminars/student": {
+      "get": {
+        "tags": ["Seminars"],
+        "summary": "Get seminars for students",
+        "description": "Returns live and scheduled seminars. Requires STUDENT role.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of seminars",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Seminar" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seminars/history": {
+      "get": {
+        "tags": ["Seminars"],
+        "summary": "Get instructor's seminar history",
+        "description": "Returns completed seminars. Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of completed seminars",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Seminar" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seminars/{id}": {
+      "get": {
+        "tags": ["Seminars"],
+        "summary": "Get seminar by ID",
+        "description": "Returns seminar details with topics. Public endpoint.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seminar details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Seminar" }
+              }
+            }
+          },
+          "404": {
+            "description": "Seminar not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Seminars"],
+        "summary": "Update a seminar",
+        "description": "Update seminar details. Requires INSTRUCTOR role and ownership.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateSeminarRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated seminar",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Seminar" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Seminar not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Seminars"],
+        "summary": "Delete a seminar",
+        "description": "Delete a seminar. Requires INSTRUCTOR role and ownership.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seminar deleted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SuccessMessage" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Seminar not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seminars/{id}/status": {
+      "patch": {
+        "tags": ["Seminars"],
+        "summary": "Update seminar status",
+        "description": "Change seminar status (DRAFT, SCHEDULED, LIVE, COMPLETED). Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": { "$ref": "#/components/schemas/SeminarStatus" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Seminar" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{seminarId}": {
+      "get": {
+        "tags": ["Topics"],
+        "summary": "Get topics for a seminar",
+        "description": "Returns ordered topics for a seminar. Public endpoint.",
+        "parameters": [
+          {
+            "name": "seminarId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of topics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Topic" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Topics"],
+        "summary": "Add a topic to a seminar",
+        "description": "Add a new topic with auto-incrementing order. Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "seminarId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                  "title": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Topic created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Topic" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{seminarId}/reorder": {
+      "put": {
+        "tags": ["Topics"],
+        "summary": "Reorder topics",
+        "description": "Update topic display order. Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "seminarId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["topics"],
+                "properties": {
+                  "topics": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "displayOrder"],
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "displayOrder": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Topics reordered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Topic" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{seminarId}/{topicId}": {
+      "delete": {
+        "tags": ["Topics"],
+        "summary": "Delete a topic",
+        "description": "Remove a topic from a seminar. Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "seminarId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Topic deleted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SuccessMessage" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance": {
+      "post": {
+        "tags": ["Attendance"],
+        "summary": "Record attendance",
+        "description": "Record student attendance for a live seminar. Requires STUDENT role.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordAttendanceRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Attendance recorded",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Attendance" }
+              }
+            }
+          },
+          "400": {
+            "description": "Seminar is not live",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance/student": {
+      "get": {
+        "tags": ["Attendance"],
+        "summary": "Get student's attendance",
+        "description": "Returns all seminars the student attended. Requires STUDENT role.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of attendance records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Attendance" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance/{seminarId}": {
+      "get": {
+        "tags": ["Attendance"],
+        "summary": "Get seminar attendance",
+        "description": "Returns all students who attended a seminar. Requires INSTRUCTOR or ADMIN role.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "seminarId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of attendance records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Attendance" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doubts": {
+      "post": {
+        "tags": ["Doubts"],
+        "summary": "Submit a doubt",
+        "description": "Submit a question for a topic in a seminar. Requires STUDENT role.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateDoubtRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Doubt created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Doubt" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doubts/student": {
+      "get": {
+        "tags": ["Doubts"],
+        "summary": "Get student's doubts",
+        "description": "Returns all doubts submitted by the student. Requires STUDENT role.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of doubts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Doubt" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doubts/{seminarId}": {
+      "get": {
+        "tags": ["Doubts"],
+        "summary": "Get doubts for a seminar",
+        "description": "Returns all doubts for a seminar, sorted by upvotes. Public endpoint.",
+        "parameters": [
+          {
+            "name": "seminarId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of doubts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Doubt" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/doubts/{id}/answered": {
+      "patch": {
+        "tags": ["Doubts"],
+        "summary": "Mark doubt as answered",
+        "description": "Change doubt status from PENDING to ANSWERED. Requires INSTRUCTOR role.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Doubt marked as answered",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Doubt" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Doubt not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upvote": {
+      "post": {
+        "tags": ["Upvotes"],
+        "summary": "Toggle upvote on a doubt",
+        "description": "Add or remove upvote on a doubt. One upvote per student per doubt. Requires STUDENT role.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ToggleUpvoteRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upvote toggled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "upvoted": { "type": "boolean" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upvote/{doubtId}/status": {
+      "get": {
+        "tags": ["Upvotes"],
+        "summary": "Check upvote status",
+        "description": "Check if the authenticated student has upvoted a doubt.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "doubtId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upvote status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "upvoted": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upvote/{doubtId}/count": {
+      "get": {
+        "tags": ["Upvotes"],
+        "summary": "Get upvote count",
+        "description": "Returns the total number of upvotes for a doubt. Public endpoint.",
+        "parameters": [
+          {
+            "name": "doubtId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upvote count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
